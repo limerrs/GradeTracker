@@ -22,8 +22,13 @@
     h1, h2, h3 { margin-top: 0; }
     p { color: var(--muted); }
     .card { background: rgba(17,24,39,.92); border: 1px solid var(--border); border-radius: 16px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-    .chart-card { width: 100%; max-height: 500px; padding-bottom: 100px; }
+    .card_group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .chart-card { width: 100%; max-height: 500px; padding-bottom: 150px; }
     canvas { background: #fff; border-radius: 12px; padding: 8px; width: 100%; }
+    .chart-focus { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .chart-focus label { display: flex; align-items: center; gap: 8px; }
+    .chart-focus select { width: auto; min-width: 190px; }
+    .chart-focus-message { min-height: 120px; display: flex; align-items: center; justify-content: center; text-align: center; margin: 0; padding: 20px; }
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
     form { display: grid; gap: 12px; }
     label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
@@ -44,8 +49,25 @@
     .status-message { min-height: 20px; margin: 12px 0 0; font-size: 13px; }
     .status-message.error { color: #fca5a5; }
     .status-message.success { color: #86efac; }
+    dialog { width: min(520px, calc(100% - 32px)); max-height: 85vh; padding: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+    dialog::backdrop { background: rgba(0,0,0,.7); }
+    .dialog-content { padding: 20px; overflow-y: auto; }
+    .dialog-content h2 { margin-bottom: 16px; }
+    .grade-mode-options { display: flex; gap: 18px; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .grade-mode-options label { display: flex; align-items: center; gap: 8px; }
+    .grade-mode-options input { width: auto; }
+    .test-row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.3fr) 90px auto; gap: 8px; align-items: end; }
+    .test-row button { padding: 10px; }
+    .test-fraction { display: grid; gap: 4px; }
+    .test-fraction label { font-size: 12px; }
+    .test-fraction input { text-align: center; }
+    .test-fraction input::placeholder { color: var(--muted); opacity: .7; }
+    .fraction-divider { border-top: 1px solid var(--muted); }
     @media (max-width: 900px) {
       .form-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 500px) {
+      .test-row { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -80,12 +102,21 @@
     </div>
 
     <div id="trackerView" class="hidden">
-      <section class="card">
+      <section class="card_group">
         <h2 id="groupTitle">Semester Group</h2>
       </section>
 
       <section class="card chart-card">
+        <div class="chart-focus">
+          <button class="secondary" id="togglePointDetails" type="button" aria-pressed="false">Show point details</button>
+          <label for="chartFocusSelect">Focus
+            <select id="chartFocusSelect">
+              <option value="all">All classes</option>
+            </select>
+          </label>
+        </div>
         <canvas id="gradeChart" height="120"></canvas>
+        <p id="chartFocusMessage" class="chart-focus-message hidden" role="status" aria-live="polite"></p>
         <div class="toolbar">
           <button class="secondary" id="backHome" type="button">Back to groups</button>
           <button class="secondary editable-control" id="renameGroup" type="button">Rename group</button>
@@ -94,23 +125,18 @@
           <button class="secondary" id="downloadXlsx" type="button">Create .xlsx file</button>
           <button class="secondary editable-control" id="resetData" type="button">Reset sample data</button>
         </div>
-        <p class="small">Y-axis is fixed from 50 to 100. Semester bands appear behind the grid at low opacity.</p>
+        <p class="small">The all-classes view uses a fixed Y-axis from 50 to 100; focused grades use 0 to 100. Semester bands appear behind the grid at low opacity.</p>
       </section>
 
       <section class="form-grid editable-control">
       <section class="card">
-        <h2>Add entry</h2>
+        <h2>Add class</h2>
         <form id="gradeForm">
           <label>Class name
             <input type="text" id="class_name" placeholder="Example: Economics" required />
           </label>
           <label>Semester
             <select id="semester" required>
-              <option>Fall 2024</option>
-              <option>Winter 2025</option>
-              <option>Summer 2025</option>
-              <option>Fall 2025</option>
-              <option>Winter 2026</option>
               <option>Custom</option>
             </select>
           </label>
@@ -120,30 +146,13 @@
           <label>Class average
             <input type="number" id="class_avg" min="0" max="100" step="0.1" placeholder="Optional" />
           </label>
-          <label>Your grade
-            <input type="number" id="your_avg" min="0" max="100" step="0.1" required />
-          </label>
-          <button class="primary" type="submit">Add class</button>
+          <button class="primary" type="submit">Add grade</button>
         </form>
       </section>
 
       <section class="card">
-        <h2>Edit entry</h2>
-        <form id="editForm">
-          <label>Select class
-            <select id="edit_class_select" required></select>
-          </label>
-          <label>Semester
-            <input type="text" id="edit_semester" readonly />
-          </label>
-          <label>Class average
-            <input type="number" id="edit_class_avg" min="0" max="100" step="0.1" placeholder="Optional" />
-          </label>
-          <label>Your grade
-            <input type="number" id="edit_your_avg" min="0" max="100" step="0.1" required />
-          </label>
-          <button class="primary" type="submit">Update selected class</button>
-        </form>
+        <h2>Edit grade</h2>
+        <button class="primary" id="openEditDialog" type="button">Edit grade entry</button>
       </section>
     </section>
 
@@ -159,6 +168,44 @@
     </section>
   </div>
   </div>
+  <dialog id="editDialog" aria-labelledby="editDialogTitle">
+    <div class="dialog-content">
+      <h2 id="editDialogTitle">Edit grade entry</h2>
+      <form id="editForm">
+        <label>Select class
+          <select id="edit_class_select" required></select>
+        </label>
+        <label>Semester
+          <input type="text" id="edit_semester" readonly />
+        </label>
+        <label>Class average
+          <input type="number" id="edit_class_avg" min="0" max="100" step="0.1" placeholder="Optional" />
+        </label>
+        <fieldset class="grade-mode-options">
+          <legend>Overall grade</legend>
+          <label><input type="radio" name="gradeMode" value="overall" checked /> Enter overall grade</label>
+          <label><input type="radio" name="gradeMode" value="tests" /> Calculate from tests</label>
+        </fieldset>
+        <label id="overallGradeWrap">Your overall grade
+          <input type="number" id="edit_your_avg" min="0" max="100" step="0.1" required />
+        </label>
+        <fieldset id="testGradeFields" class="hidden" disabled>
+          <legend>Test grades and weights</legend>
+          <p class="small">Test percentage = points earned / total points * 100; leave total points blank to use 100. Weights are relative and do not have to add up to 100%.</p>
+          <div id="testRows"></div>
+          <div class="toolbar">
+            <button class="secondary" id="addTestRow" type="button">Add test</button>
+            <button class="secondary" id="calculateGrade" type="button">Calculate overall grade</button>
+          </div>
+          <p id="calculatedGrade" class="small" role="status" aria-live="polite"></p>
+        </fieldset>
+        <div class="toolbar">
+          <button class="primary" type="submit">Save grade</button>
+          <button class="secondary" id="closeEditDialog" type="button">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
   <script>
     const seedData = [{"class_name": "Basketball", "semester": "Fall 2024", "class_avg": 87.0, "your_avg": 93.0}, {"class_name": "Intro to Social Science Research", "semester": "Fall 2024", "class_avg": 85.0, "your_avg": 88.0}, {"class_name": "Global History", "semester": "Fall 2024", "class_avg": 77.0, "your_avg": 85.0}, {"class_name": "Psychology", "semester": "Fall 2024", "class_avg": 77.0, "your_avg": 77.0}, {"class_name": "Political Science", "semester": "Fall 2024", "class_avg": 83.0, "your_avg": 83.0}, {"class_name": "French 1", "semester": "Fall 2024", "class_avg": 87.0, "your_avg": 86.0}, {"class_name": "Intro to College English", "semester": "Fall 2024", "class_avg": 86.0, "your_avg": 83.0}, {"class_name": "Fitness", "semester": "Winter 2025", "class_avg": 80.0, "your_avg": 89.0}, {"class_name": "Quantitative Analysis", "semester": "Winter 2025", "class_avg": 84.0, "your_avg": 95.0}, {"class_name": "Geography", "semester": "Winter 2025", "class_avg": 76.0, "your_avg": 85.0}, {"class_name": "History of Science & Tech", "semester": "Winter 2025", "class_avg": 81.0, "your_avg": 81.0}, {"class_name": "Knowledge", "semester": "Winter 2025", "class_avg": 83.0, "your_avg": 83.0}, {"class_name": "Intro to Economics", "semester": "Winter 2025", "class_avg": 74.0, "your_avg": 80.0}, {"class_name": "French 2", "semester": "Winter 2025", "class_avg": 85.0, "your_avg": 87.0}, {"class_name": "English: Literary Genres", "semester": "Summer 2025", "class_avg": 75.0, "your_avg": 70.0}, {"class_name": "Complementaire en E.P.", "semester": "Fall 2025", "class_avg": 84.0, "your_avg": 83.0}, {"class_name": "Qualitative Methods", "semester": "Fall 2025", "class_avg": 77.0, "your_avg": 88.0}, {"class_name": "Enjeux Thematiques", "semester": "Fall 2025", "class_avg": 91.0, "your_avg": 93.0}, {"class_name": "Technology & Environment", "semester": "Fall 2025", "class_avg": 83.0, "your_avg": 96.0}, {"class_name": "World Views", "semester": "Fall 2025", "class_avg": 88.0, "your_avg": 90.0}, {"class_name": "Anthropology", "semester": "Fall 2025", "class_avg": 83.0, "your_avg": 93.0}, {"class_name": "English: Literary Themes", "semester": "Fall 2025", "class_avg": 86.0, "your_avg": 94.0}, {"class_name": "Combative Activities", "semester": "Winter 2026", "class_avg": 76.0, "your_avg": 88.0}, {"class_name": "Linear Algebra", "semester": "Winter 2026", "class_avg": 59.0, "your_avg": 68.0}, {"class_name": "Urban Life", "semester": "Winter 2026", "class_avg": null, "your_avg": 81.0}, {"class_name": "Sorcerer's Feast", "semester": "Winter 2026", "class_avg": 79.0, "your_avg": 79.0}, {"class_name": "Material Culture", "semester": "Winter 2026", "class_avg": 86.0, "your_avg": 99.0}, {"class_name": "Eshtetiques du Cinema", "semester": "Winter 2026", "class_avg": 91.0, "your_avg": 90.0}, {"class_name": "English: Applied Themes", "semester": "Winter 2026", "class_avg": null, "your_avg": 90.0}, {"class_name": "Economic Policy", "semester": "Winter 2026", "class_avg": null, "your_avg": 81.0}];
     const storageKey = 'gradeTrackerDataByName';
@@ -229,9 +276,11 @@
         if (currentGroup) {
           const updatedGroup = data.groups.find((group) => group.id === currentGroup.id);
           if (updatedGroup) {
+            const updatedRows = updatedGroup.rows || [];
+            const gradesChanged = JSON.stringify(rows) !== JSON.stringify(updatedRows);
             currentGroup = updatedGroup;
-            rows = currentGroup.rows.slice();
-            refresh(editClassSelect.value);
+            rows = updatedRows.slice();
+            refresh(editClassSelect.value, gradesChanged);
             return;
           }
           currentGroup = null;
@@ -284,7 +333,7 @@
       if (!currentGroup) return;
       document.getElementById('groupTitle').textContent = currentGroup.name;
       rows = getData();
-      refresh();
+      refresh('', true);
       showTracker();
     }
 
@@ -411,7 +460,49 @@
       }
     };
 
-    Chart.register(semesterBackgroundPlugin);
+    const pointDetailsPlugin = {
+      id: 'pointDetails',
+      afterDatasetsDraw(chart) {
+        if (!chart.options.plugins.pointDetails.enabled) return;
+
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return;
+
+        ctx.save();
+        ctx.font = 'bold 11px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        chart.data.datasets.forEach((dataset, datasetIndex) => {
+          if (!chart.isDatasetVisible(datasetIndex)) return;
+          const points = chart.getDatasetMeta(datasetIndex).data;
+          dataset.data.forEach((value, pointIndex) => {
+            if (typeof value !== 'number' || !Number.isFinite(value)) return;
+
+            const point = points[pointIndex];
+            if (!point) return;
+            const text = `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
+            const padding = 5;
+            const width = ctx.measureText(text).width + padding * 2;
+            const height = 18;
+            const x = Math.max(chartArea.left + width / 2, Math.min(point.x, chartArea.right - width / 2));
+            const aboveY = point.y - 11 - (datasetIndex % 2) * 17;
+            const y = aboveY - height / 2 < chartArea.top
+              ? point.y + 11 + (datasetIndex % 2) * 17
+              : aboveY;
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.fillRect(x - width / 2, y - height / 2, width, height);
+            ctx.fillStyle = '#111827';
+            ctx.fillText(text, x, y);
+          });
+        });
+
+        ctx.restore();
+      }
+    };
+
+    Chart.register(semesterBackgroundPlugin, pointDetailsPlugin);
 
     const semesterSelect = document.getElementById('semester');
     const customSemesterWrap = document.getElementById('customSemesterWrap');
@@ -423,6 +514,10 @@
     const editSemester = document.getElementById('edit_semester');
     const editClassAvg = document.getElementById('edit_class_avg');
     const editYourAvg = document.getElementById('edit_your_avg');
+    const editDialog = document.getElementById('editDialog');
+    const testGradeFields = document.getElementById('testGradeFields');
+    const testRows = document.getElementById('testRows');
+    const calculatedGrade = document.getElementById('calculatedGrade');
 
     function getData() {
       if (!currentGroup) return [];
@@ -452,6 +547,8 @@
     }
 
     const ctx = document.getElementById('gradeChart');
+    const chartFocusSelect = document.getElementById('chartFocusSelect');
+    const chartFocusMessage = document.getElementById('chartFocusMessage');
     const chart = new Chart(ctx, {
       type: 'line',
       data: {
@@ -465,7 +562,10 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: 'right' } },
+        plugins: {
+          legend: { position: 'right' },
+          pointDetails: { enabled: false }
+        },
         scales: {
           y: { min: 50, max: 100, ticks: { stepSize: 10 } },
           x: { ticks: { maxRotation: 70, minRotation: 40 } }
@@ -474,6 +574,105 @@
     });
 
     const defaultSemesters = ['Fall 2024', 'Winter 2025', 'Summer 2025', 'Fall 2025', 'Winter 2026'];
+
+    function refreshChartFocusOptions() {
+      const selectedFocus = chartFocusSelect.value || 'all';
+      chartFocusSelect.replaceChildren(new Option('All classes', 'all'));
+      rows.forEach((row) => {
+        const option = new Option(row.class_name, `class:${encodeURIComponent(row.class_name)}`);
+        chartFocusSelect.appendChild(option);
+      });
+      chartFocusSelect.value = rows.some((row) => `class:${encodeURIComponent(row.class_name)}` === selectedFocus)
+        ? selectedFocus
+        : 'all';
+    }
+
+    function updateGradeChart(animate = false) {
+      const focusedValue = chartFocusSelect.value;
+      const focusedRow = focusedValue.startsWith('class:')
+        ? rows.find((row) => `class:${encodeURIComponent(row.class_name)}` === focusedValue)
+        : null;
+      chart.data.semesters = [];
+      chart.data.semesterAverages = {};
+      chartFocusMessage.classList.add('hidden');
+      chart.canvas.classList.remove('hidden');
+
+      if (!focusedRow) {
+        chart.config.type = 'line';
+        chart.options.scales.y.min = 50;
+        chart.options.scales.y.max = 100;
+        chart.options.scales.x.offset = false;
+        chart.options.scales.x.ticks.maxRotation = 70;
+        chart.options.scales.x.ticks.minRotation = 40;
+        chart.data.labels = rows.map((row) => row.class_name);
+        chart.data.semesters = rows.map((row) => row.semester);
+        chart.data.semesterAverages = computeSemesterAverages();
+        chart.data.datasets = [
+          { label: 'Class avg', data: rows.map((row) => row.class_avg), borderColor: '#000000', backgroundColor: '#000000', tension: 0.25, spanGaps: true },
+          { label: 'Your grade', data: rows.map((row) => row.your_avg), borderColor: '#006ADE', backgroundColor: '#006ADE', tension: 0.25, spanGaps: true }
+        ];
+        if (animate) chart.update();
+        else chart.update('none');
+        return;
+      }
+
+      const testGrades = Array.isArray(focusedRow.grade_components) ? focusedRow.grade_components : [];
+      if (!testGrades.length && typeof focusedRow.your_avg !== 'number') {
+        chart.canvas.classList.add('hidden');
+        chartFocusMessage.textContent = typeof focusedRow.class_avg === 'number'
+          ? `Your grade in ${focusedRow.class_name} is ${focusedRow.class_avg}%.`
+          : `No grades entered for ${focusedRow.class_name} yet.`;
+        chartFocusMessage.classList.remove('hidden');
+        return;
+      }
+
+      chart.config.type = 'bar';
+      chart.options.scales.y.min = 0;
+      chart.options.scales.y.max = 100;
+      chart.options.scales.x.offset = true;
+      chart.options.scales.x.ticks.maxRotation = 0;
+      chart.options.scales.x.ticks.minRotation = 0;
+
+      if (testGrades.length) {
+        chart.data.labels = [
+          ...testGrades.map((test, index) => test.name || `Test ${index + 1}`),
+          'Overall grade'
+        ];
+        chart.data.datasets = [
+          {
+            type: 'bar',
+            label: 'Test grade',
+            data: [...testGrades.map((test) => test.grade), null],
+            backgroundColor: '#006ADE',
+            grouped: false
+          },
+          {
+            type: 'bar',
+            label: 'Your overall grade',
+            data: [...testGrades.map(() => null), focusedRow.your_avg ?? null],
+            backgroundColor: '#22c55e',
+          },
+          {
+            type: 'bar',
+            label: 'Class avg',
+            data: [...testGrades.map(() => null), focusedRow.class_avg ?? null],
+            backgroundColor: '#000000'
+          }
+        ];
+      } else {
+        const grades = [];
+        if (typeof focusedRow.class_avg === 'number') grades.push({ label: 'Class average', grade: focusedRow.class_avg });
+        if (typeof focusedRow.your_avg === 'number') grades.push({ label: 'Your grade', grade: focusedRow.your_avg });
+        chart.data.labels = grades.map((grade) => grade.label);
+        chart.data.datasets = [{
+          label: 'Grade',
+          data: grades.map((grade) => grade.grade),
+          backgroundColor: '#006ADE'
+        }];
+      }
+      if (animate) chart.update();
+      else chart.update('none');
+    }
 
     function refreshSemesterOptions() {
       const currentValue = semesterSelect.value;
@@ -518,7 +717,7 @@
         if (!selectedName || !rows.some(r => r.class_name === selectedName)) {
           editClassSelect.value = rows[0].class_name;
         }
-        fillEditFields();
+        if (!editDialog.open) fillEditFields();
       } else {
         editSemester.value = '';
         editClassAvg.value = '';
@@ -532,6 +731,110 @@
       editSemester.value = selected.semester;
       editClassAvg.value = selected.class_avg ?? '';
       editYourAvg.value = selected.your_avg ?? '';
+      testRows.replaceChildren();
+      (selected.grade_components || []).forEach((component) => addTestRow(component));
+      setGradeMode(selected.grade_components?.length ? 'tests' : 'overall');
+    }
+
+    function setGradeMode(mode) {
+      const useTests = mode === 'tests';
+      document.querySelector(`input[name="gradeMode"][value="${mode}"]`).checked = true;
+      document.getElementById('overallGradeWrap').classList.toggle('hidden', useTests);
+      editYourAvg.required = !useTests;
+      testGradeFields.disabled = !useTests;
+      testGradeFields.classList.toggle('hidden', !useTests);
+      calculatedGrade.textContent = '';
+      if (useTests && !testRows.children.length) addTestRow();
+    }
+
+    function addTestRow(component = {}) {
+      const row = document.createElement('div');
+      row.className = 'test-row';
+
+      const nameLabel = document.createElement('label');
+      nameLabel.textContent = 'Test name';
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.placeholder = `Test ${testRows.children.length + 1}`;
+      nameInput.value = component.name || '';
+      nameLabel.appendChild(nameInput);
+
+      const fraction = document.createElement('div');
+      fraction.className = 'test-fraction';
+      fraction.setAttribute('role', 'group');
+      fraction.setAttribute('aria-label', 'Test score fraction');
+
+      const numeratorLabel = document.createElement('label');
+      numeratorLabel.textContent = 'Points earned';
+      const numeratorInput = document.createElement('input');
+      numeratorInput.type = 'number';
+      numeratorInput.min = '0';
+      numeratorInput.step = 'any';
+      numeratorInput.required = true;
+      numeratorInput.value = component.numerator ?? component.grade ?? '';
+      numeratorLabel.appendChild(numeratorInput);
+      fraction.appendChild(numeratorLabel);
+
+      const fractionDivider = document.createElement('div');
+      fractionDivider.className = 'fraction-divider';
+      fractionDivider.setAttribute('aria-hidden', 'true');
+      fraction.appendChild(fractionDivider);
+
+      const denominatorLabel = document.createElement('label');
+      denominatorLabel.textContent = 'Total points';
+      const denominatorInput = document.createElement('input');
+      denominatorInput.type = 'number';
+      denominatorInput.min = '0.01';
+      denominatorInput.step = 'any';
+      denominatorInput.placeholder = '100';
+      denominatorInput.value = component.denominator ?? '';
+      denominatorLabel.appendChild(denominatorInput);
+      fraction.appendChild(denominatorLabel);
+
+      const weightLabel = document.createElement('label');
+      weightLabel.textContent = 'Weight';
+      const weightInput = document.createElement('input');
+      weightInput.type = 'number';
+      weightInput.min = '0.01';
+      weightInput.step = 'any';
+      weightInput.required = true;
+      weightInput.value = component.weight ?? '';
+      weightLabel.appendChild(weightInput);
+
+      const removeButton = document.createElement('button');
+      removeButton.className = 'secondary';
+      removeButton.type = 'button';
+      removeButton.textContent = 'Remove';
+      removeButton.setAttribute('aria-label', 'Remove test grade');
+
+      row.append(nameLabel, fraction, weightLabel, removeButton);
+      testRows.appendChild(row);
+    }
+
+    function getTestComponents() {
+      return Array.from(testRows.children).map((row) => {
+        const inputs = row.querySelectorAll('input');
+        const denominator = inputs[2].value === '' ? 100 : Number(inputs[2].value);
+        const numerator = Number(inputs[1].value);
+        return {
+          name: inputs[0].value.trim(),
+          numerator,
+          denominator: inputs[2].value === '' ? null : denominator,
+          grade: Math.round((numerator / denominator) * 1000) / 10,
+          weight: Number(inputs[3].value)
+        };
+      });
+    }
+
+    function calculateTestGrade() {
+      if (!editForm.reportValidity()) return null;
+      const components = getTestComponents();
+      const totalWeight = components.reduce((total, component) => total + component.weight, 0);
+      if (!components.length || !Number.isFinite(totalWeight) || totalWeight <= 0) return null;
+      return {
+        components,
+        grade: Math.round(components.reduce((total, component) => total + component.grade * component.weight, 0) / totalWeight * 10) / 10
+      };
     }
 
     function moveRow(index, direction) {
@@ -540,17 +843,13 @@
       [rows[index], rows[target]] = [rows[target], rows[index]];
       setData(rows);
       rows = getData();
-      refresh(editClassSelect.value);
+      refresh(editClassSelect.value, true);
     }
 
-    function refresh(selectedName = '') {
+    function refresh(selectedName = '', animate = false) {
       refreshSemesterOptions();
-      chart.data.labels = rows.map(r => r.class_name);
-      chart.data.semesters = rows.map(r => r.semester);
-      chart.data.semesterAverages = computeSemesterAverages();
-      chart.data.datasets[0].data = rows.map(r => r.class_avg);
-      chart.data.datasets[1].data = rows.map(r => r.your_avg);
-      chart.update();
+      refreshChartFocusOptions();
+      updateGradeChart(animate);
 
       tbody.innerHTML = '';
       rows.forEach((r, index) => {
@@ -577,7 +876,47 @@
       customSemesterWrap.style.display = semesterSelect.value === 'Custom' ? 'grid' : 'none';
     });
 
+    chartFocusSelect.addEventListener('change', () => updateGradeChart(false));
+
+    document.getElementById('togglePointDetails').addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      const enabled = chart.options.plugins.pointDetails.enabled;
+      chart.options.plugins.pointDetails.enabled = !enabled;
+      button.setAttribute('aria-pressed', String(!enabled));
+      button.textContent = enabled ? 'Show point details' : 'Hide point details';
+      chart.update('none');
+    });
+
     editClassSelect.addEventListener('change', fillEditFields);
+
+    document.getElementById('openEditDialog').addEventListener('click', () => {
+      if (!rows.length) return;
+      fillEditFields();
+      editDialog.showModal();
+    });
+
+    document.querySelectorAll('input[name="gradeMode"]').forEach((input) => {
+      input.addEventListener('change', () => setGradeMode(input.value));
+    });
+
+    document.getElementById('addTestRow').addEventListener('click', () => addTestRow());
+
+    testRows.addEventListener('click', (e) => {
+      const removeButton = e.target.closest('button');
+      if (removeButton) {
+        removeButton.closest('.test-row').remove();
+        calculatedGrade.textContent = '';
+      }
+    });
+
+    document.getElementById('calculateGrade').addEventListener('click', () => {
+      const result = calculateTestGrade();
+      if (!result) {
+        calculatedGrade.textContent = 'Add at least one test and enter a valid grade and positive weight for each.';
+        return;
+      }
+      calculatedGrade.textContent = `Calculated overall grade: ${result.grade}% (total weight: ${result.components.reduce((total, component) => total + component.weight, 0)}).`;
+    });
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -585,16 +924,26 @@
       const entry = {
         class_name: document.getElementById('class_name').value.trim(),
         semester,
-        class_avg: document.getElementById('class_avg').value === '' ? null : Number(document.getElementById('class_avg').value),
-        your_avg: Number(document.getElementById('your_avg').value)
+        class_avg: document.getElementById('class_avg').value === '' ? null : Number(document.getElementById('class_avg').value)
       };
       const existing = rows.findIndex(r => r.class_name.toLowerCase() === entry.class_name.toLowerCase());
-      if (existing >= 0) rows[existing] = entry; else rows.push(entry);
+      if (existing >= 0) {
+        rows[existing] = {
+          ...rows[existing],
+          semester: entry.semester,
+          class_avg: entry.class_avg ?? rows[existing].class_avg ?? null
+        };
+      } else {
+        rows.push({ ...entry, your_avg: null });
+      }
       setData(rows);
       rows = getData();
       form.reset();
       customSemesterWrap.style.display = 'none';
-      refresh(entry.class_name);
+      refresh(entry.class_name, true);
+      editClassSelect.value = entry.class_name;
+      fillEditFields();
+      editDialog.showModal();
     });
 
     editForm.addEventListener('submit', (e) => {
@@ -602,12 +951,23 @@
       const selectedName = editClassSelect.value;
       const index = rows.findIndex(r => r.class_name === selectedName);
       if (index === -1) return;
+      const useTests = document.querySelector('input[name="gradeMode"]:checked').value === 'tests';
+      const result = useTests ? calculateTestGrade() : null;
+      if (useTests && !result) {
+        calculatedGrade.textContent = 'Add at least one test and enter a valid grade and positive weight for each.';
+        return;
+      }
       rows[index].class_avg = editClassAvg.value === '' ? null : Number(editClassAvg.value);
-      rows[index].your_avg = Number(editYourAvg.value);
+      rows[index].your_avg = useTests ? result.grade : Number(editYourAvg.value);
+      if (useTests) rows[index].grade_components = result.components;
+      else delete rows[index].grade_components;
       setData(rows);
       rows = getData();
-      refresh(selectedName);
+      refresh(selectedName, true);
+      editDialog.close();
     });
+
+    document.getElementById('closeEditDialog').addEventListener('click', () => editDialog.close());
 
     tbody.addEventListener('click', (e) => {
       const moveBtn = e.target.closest('[data-move]');
@@ -624,14 +984,14 @@
       rows = rows.filter(r => r.class_name.toLowerCase() !== key);
       setData(rows);
       rows = getData();
-      refresh();
+      refresh('', true);
     });
 
     document.getElementById('resetData').addEventListener('click', () => {
       if (!currentGroup) return;
       setGroupData(currentGroup.id, seedData);
       rows = getData();
-      refresh();
+      refresh('', true);
     });
 
     document.getElementById('downloadXlsx').addEventListener('click', exportCurrentGroupXlsx);
